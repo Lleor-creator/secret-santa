@@ -617,9 +617,14 @@
           <label for="emailInput">Email Address</label>
           <input type="email" id="emailInput" placeholder="you@example.com" required />
         </div>
-        <div class="field">
+      <div class="field">
           <label for="passwordInput">Password</label>
-          <input type="password" id="passwordInput" placeholder="At least 6 characters" required minlength="6" />
+          <div style="position: relative; display: flex; align-items: center;">
+            <input type="password" id="passwordInput" placeholder="At least 6 characters" required minlength="6" style="padding-right: 4.2rem;" />
+            <button type="button" id="togglePasswordBtn" aria-label="Show password" style="position: absolute; right: 0.65rem; background: none; border: none; color: var(--gold); font-family: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; padding: 0.25rem 0.4rem;">
+              Show
+            </button>
+          </div>
         </div>
         <button type="submit" class="btn btn-crimson" id="authSubmitBtn">Create My Account & Enter</button>
       </form>
@@ -993,6 +998,15 @@ const FIREBASE_CONFIG = {
     const toggleAuthMode = $("toggleAuthMode");
     const authError = $("authError");
 
+    const togglePasswordBtn = $("togglePasswordBtn");
+const passwordInput = $("passwordInput");
+togglePasswordBtn.onclick = () => {
+  const isHidden = passwordInput.type === "password";
+  passwordInput.type = isHidden ? "text" : "password";
+  togglePasswordBtn.textContent = isHidden ? "Hide" : "Show";
+  togglePasswordBtn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+  playClickChime();
+};
     toggleAuthMode.onclick = () => {
       playClickChime();
       isSignUpMode = !isSignUpMode;
@@ -1004,7 +1018,8 @@ const FIREBASE_CONFIG = {
       $("displayName").required = isSignUpMode;
       $("authSubmitBtn").textContent = isSignUpMode ? "Create My Account & Enter" : "Sign In";
       toggleAuthMode.textContent = isSignUpMode ? "Already registered? Sign in instead" : "First time here? Create your account";
-      authError.classList.add("hidden");
+    passwordInput.type = "password";
+togglePasswordBtn.textContent = "Show";
     };
 
     $("authForm").onsubmit = async (e) => {
