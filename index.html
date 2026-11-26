@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secret Santa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Firebase Compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root {
+      --bg-sky-top: #030812;
+      --bg-sky-mid: #0a1930;
+      --bg-sky-low: #13294b;
+      --bg-card: rgba(12, 26, 48, 0.84);
+      --border-gold: rgba(245, 197, 66, 0.34);
+      --crimson: #d62828;
+      --gold: #f5c542;
+      --gold-soft: #fde68a;
+      --snow: #f8fafc;
+      --muted: #cbd5e1;
+      --shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: radial-gradient(circle at 82% 8%, rgba(30, 58, 105, 0.55) 0%, transparent 42%),
+                  linear-gradient(180deg, var(--bg-sky-top) 0%, var(--bg-sky-mid) 52%, var(--bg-sky-low) 100%);
+      color: var(--snow);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Natural Night Sky Layer */
+    .night-sky {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    /* Multi-layered CSS Starfield (works immediately without JS) */
+    .starfield {
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(1.5px 1.5px at 8% 12%, #fff, transparent),
+        radial-gradient(1px 1px at 18% 28%, rgba(255,255,255,0.85), transparent),
+        radial-gradient(2px 2px at 29% 9%, #fef3c7, transparent),
+        radial-gradient(1.2px 1.2px at 41% 22%, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 54% 7%, rgba(255,255,255,0.9), transparent),
+        radial-gradient(1px 1px at 66% 19%, #fff, transparent),
+        radial-gradient(1.8px 1.8px at 74% 31%, #fef3c7, transparent),
+        radial-gradient(1.2px 1.2px at 91% 24%, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 14% 44%, rgba(255,255,255,0.8), transparent),
+        radial-gradient(1px 1px at 35% 38%, #fff, transparent),
+        radial-gradient(1.6px 1.6px at 61% 41%, rgba(255,255,255,0.85), transparent),
+        radial-gradient(1.2px 1.2px at 85% 47%, #fff, transparent),
+        radial-gradient(1.4px 1.4px at 22% 56%, rgba(255,255,255,0.75), transparent),
+        radial-gradient(1px 1px at 48% 52%, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 78% 58%, rgba(255,255,255,0.8), transparent);
+      animation: starPulse 4s ease-in-out infinite alternate;
+    }
+    @keyframes starPulse {
+      0% { opacity: 0.65; }
+      100% { opacity: 1; }
+    }
+
+    .star {
+      position: absolute;
+      background: #ffffff;
+      border-radius: 50%;
+      animation: starTwinkle ease-in-out infinite alternate;
+    }
+    @keyframes starTwinkle {
+      0% { opacity: 0.2; transform: scale(0.8); }
+      100% { opacity: 1; transform: scale(1.2); }
+    }
+
+    /* Realistic Natural Crescent Moon (Positioned cleanly in top-right corner) */
+    .moon-wrap {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      width: 46px;
+      height: 46px;
+      filter: drop-shadow(0 0 12px rgba(254, 243, 199, 0.45));
+      opacity: 0.92;
+    }
+
+    /* Soft Natural Wispy Night Clouds */
+    .cloud-band {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(148, 175, 214, 0.13) 0%, rgba(148, 175, 214, 0.04) 45%, transparent 72%);
+      filter: blur(12px);
+      animation: cloudDrift linear infinite;
+    }
+    .cloud-1 { width: 280px; height: 64px; top: 8%; left: -120px; animation-duration: 62s; }
+    .cloud-2 { width: 340px; height: 74px; top: 22%; left: 35%; animation-duration: 78s; animation-delay: -24s; }
+    .cloud-3 { width: 260px; height: 58px; top: 37%; left: 10%; animation-duration: 68s; animation-delay: -40s; }
+
+    @keyframes cloudDrift {
+      0% { transform: translateX(-160px); }
+      100% { transform: translateX(calc(100vw + 160px)); }
+    }
+
+    /* Pure CSS Falling Snow Layer (Works even without JS, enhanced by JS flakes) */
+    .snow-layer {
+      position: absolute;
+      inset: -200px 0 0 0;
+      background-image:
+        radial-gradient(2.5px 2.5px at 10% 15%, rgba(255,255,255,0.85), transparent),
+        radial-gradient(2px 2px at 25% 45%, rgba(255,255,255,0.75), transparent),
+        radial-gradient(3px 3px at 40% 25%, rgba(255,255,255,0.9), transparent),
+        radial-gradient(2px 2px at 55% 65%, rgba(255,255,255,0.7), transparent),
+        radial-gradient(2.5px 2.5px at 70% 35%, rgba(255,255,255,0.85), transparent),
+        radial-gradient(2px 2px at 85% 75%, rgba(255,255,255,0.8), transparent),
+        radial-gradient(3px 3px at 92% 18%, rgba(255,255,255,0.85), transparent),
+        radial-gradient(2px 2px at 16% 82%, rgba(255,255,255,0.75), transparent),
+        radial-gradient(2.5px 2.5px at 63% 88%, rgba(255,255,255,0.8), transparent);
+      background-size: 320px 320px;
+      animation: cssSnowFall 14s linear infinite;
+    }
+    @keyframes cssSnowFall {
+      0% { transform: translateY(0) translateX(0); }
+      50% { transform: translateY(160px) translateX(12px); }
+      100% { transform: translateY(320px) translateX(0); }
+    }
+
+    .snowflake {
+      position: absolute;
+      top: -18px;
+      color: rgba(255, 255, 255, 0.88);
+      user-select: none;
+      animation: snowFall linear infinite;
+    }
+    @keyframes snowFall {
+      0% { transform: translateY(0) translateX(0) rotate(0deg); }
+      50% { transform: translateY(52vh) translateX(16px) rotate(180deg); }
+      100% { transform: translateY(106vh) translateX(-12px) rotate(360deg); }
+    }
+
+    /* Festive Lights Along Bottom Edge */
+    .bottom-lights {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 22px;
+      display: flex;
+      justify-content: space-around;
+      align-items: flex-end;
+      padding: 0 8px 3px;
+      background: linear-gradient(180deg, transparent 0%, rgba(3, 8, 18, 0.9) 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      pointer-events: none;
+      z-index: 10;
+    }
+    .bulb {
+      width: 10px;
+      height: 14px;
+      border-radius: 50% 50% 45% 45%;
+      animation: bulbGlow 2s infinite alternate;
+    }
+    .bulb:nth-child(4n+1) { background: #ef4444; box-shadow: 0 -2px 12px #ef4444; animation-delay: 0s; }
+    .bulb:nth-child(4n+2) { background: #f5c542; box-shadow: 0 -2px 12px #f5c542; animation-delay: 0.5s; }
+    .bulb:nth-child(4n+3) { background: #22c55e; box-shadow: 0 -2px 12px #22c55e; animation-delay: 1s; }
+    .bulb:nth-child(4n+4) { background: #38bdf8; box-shadow: 0 -2px 12px #38bdf8; animation-delay: 1.5s; }
+
+    @keyframes bulbGlow {
+      0% { opacity: 0.45; transform: scale(0.92); }
+      100% { opacity: 1; transform: scale(1.06); }
+    }
+
+    .container {
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 2.6rem 1.15rem 4.5rem;
+      position: relative;
+      z-index: 2;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+    .festive-title {
+      font-family: 'Mountains of Christmas', cursive;
+      font-size: 2.75rem;
+      color: var(--gold);
+      text-shadow: 0 3px 16px rgba(245, 197, 66, 0.35);
+      line-height: 1.08;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-top: 0.35rem;
+    }
+
+    .header-pills {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-top: 0.65rem;
+    }
+
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: rgba(245, 197, 66, 0.12);
+      border: 1px solid var(--border-gold);
+      color: var(--gold-soft);
+      font-size: 0.76rem;
+      padding: 0.28rem 0.75rem;
+      border-radius: 999px;
+    }
+
+    .sound-pill {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--snow);
+      font-size: 0.76rem;
+      padding: 0.28rem 0.72rem;
+      border-radius: 999px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-gold);
+      border-radius: 20px;
+      padding: 1.5rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.25rem;
+    }
+    .card h2 {
+      font-family: 'Mountains of Christmas', cursive;
+      font-size: 1.75rem;
+      color: var(--gold);
+      margin-bottom: 0.45rem;
+    }
+    .card p.desc {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-bottom: 1.1rem;
+      line-height: 1.5;
+    }
+
+    /* Forms & Inputs */
+    .field {
+      margin-bottom: 1rem;
+    }
+    label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--gold-soft);
+      margin-bottom: 0.35rem;
+    }
+    input[type="text"], input[type="email"], input[type="password"], select {
+      width: 100%;
+      padding: 0.78rem 0.9rem;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(6, 15, 28, 0.88);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.92rem;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.2);
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      padding: 0.88rem 1.15rem;
+      border: none;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 0.96rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.2s, opacity 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-crimson {
+      background: linear-gradient(135deg, #e63946 0%, #b91c1c 100%);
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(214, 40, 40, 0.4);
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #f5c542 0%, #d99b1e 100%);
+      color: #111827;
+      box-shadow: 0 6px 20px rgba(245, 197, 66, 0.3);
+    }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--snow);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .auth-toggle {
+      text-align: center;
+      margin-top: 1rem;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    .auth-toggle span {
+      color: var(--gold);
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    /* Lobby Player List */
+    .player-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.65rem;
+      margin: 0.85rem 0;
+    }
+    .player-chip {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 0.6rem 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+    }
+    .player-name {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Anonymous Spin Counter Box */
+    .spin-counter-box {
+      background: rgba(6, 15, 28, 0.65);
+      border: 1px solid rgba(245, 197, 66, 0.25);
+      border-radius: 14px;
+      padding: 1.05rem 1.15rem;
+      text-align: center;
+    }
+    .spin-counter-number {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    /* Admin-Only Couple Exclusion Box */
+    .exclusion-panel {
+      background: rgba(6, 15, 28, 0.65);
+      border: 1px solid rgba(245, 197, 66, 0.25);
+      border-radius: 14px;
+      padding: 1rem;
+      margin: 1rem 0;
+    }
+    .exclusion-row {
+      display: flex;
+      gap: 0.45rem;
+      align-items: center;
+      margin-top: 0.5rem;
+    }
+    .exclusion-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.65rem;
+    }
+    .ex-tag {
+      background: rgba(214, 40, 40, 0.22);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+      font-size: 0.78rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .ex-tag button {
+      background: none;
+      border: none;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    /* Large Readable Animal Wheel */
+    .wheel-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 1rem 0;
+    }
+    .wheel-wrapper {
+      position: relative;
+      width: 325px;
+      height: 325px;
+      max-width: 86vw;
+      max-height: 86vw;
+      margin-bottom: 1.35rem;
+    }
+    .wheel-pointer {
+      position: absolute;
+      top: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 16px solid transparent;
+      border-right: 16px solid transparent;
+      border-top: 28px solid var(--gold);
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.75));
+      z-index: 5;
+    }
+    canvas#santaWheel {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 6px solid var(--gold);
+      box-shadow: 0 0 32px rgba(245, 197, 66, 0.3);
+      will-change: transform;
+    }
+    .wheel-hub {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff 0%, #fde68a 100%);
+      border: 4px solid var(--crimson);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.65rem;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.55);
+      z-index: 4;
+    }
+
+    /* Secret Vault */
+    .vault-box {
+      background: linear-gradient(145deg, #1b0d12 0%, #2d1118 100%);
+      border: 2px dashed var(--gold);
+      border-radius: 18px;
+      padding: 1.4rem 1.1rem;
+      text-align: center;
+      margin-top: 0.75rem;
+      user-select: none;
+    }
+    .animal-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.4rem 1rem;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin-bottom: 0.9rem;
+      background: rgba(255,255,255,0.12);
+    }
+    .secret-reveal-area {
+      background: rgba(0, 0, 0, 0.45);
+      border-radius: 14px;
+      padding: 1.35rem 1rem;
+      margin: 0.5rem 0;
+      min-height: 98px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .secret-reveal-area.revealed {
+      background: rgba(27, 107, 67, 0.38);
+      border: 1px solid #4ade80;
+    }
+    .target-name {
+      font-family: 'Mountains of Christmas', cursive;
+      font-size: 2.5rem;
+      color: var(--gold);
+      letter-spacing: 0.02em;
+    }
+    .hold-instruction {
+      font-size: 0.88rem;
+      color: var(--gold-soft);
+    }
+
+    .topbar-user {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 0.55rem 0.9rem;
+      border-radius: 12px;
+      margin-bottom: 1rem;
+      font-size: 0.85rem;
+    }
+    .hidden { display: none !important; }
+    .alert {
+      background: rgba(220, 38, 38, 0.22);
+      border: 1px solid #f87171;
+      color: #fecaca;
+      padding: 0.7rem 0.9rem;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      margin-bottom: 1rem;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Natural Night Sky with Stars, Textured Crescent Moon, Clouds & Falling Snow -->
+  <div class="night-sky" id="nightSky">
+    <div class="starfield"></div>
+    <div class="cloud-band cloud-1"></div>
+    <div class="cloud-band cloud-2"></div>
+    <div class="cloud-band cloud-3"></div>
+    <div class="snow-layer"></div>
+
+    <!-- Natural Textured Crescent Moon -->
+    <div class="moon-wrap" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="46" height="46">
+        <defs>
+          <radialGradient id="moonGlow" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#fffbeb" />
+            <stop offset="65%" stop-color="#fef3c7" />
+            <stop offset="100%" stop-color="#fde68a" />
+          </radialGradient>
+          <mask id="crescentMask">
+            <rect width="64" height="64" fill="black" />
+            <circle cx="32" cy="32" r="24" fill="white" />
+            <circle cx="43" cy="24" r="21" fill="black" />
+          </mask>
+        </defs>
+        <g mask="url(#crescentMask)">
+          <circle cx="32" cy="32" r="24" fill="url(#moonGlow)" />
+          <!-- Subtle lunar maria / craters for a natural look -->
+          <circle cx="22" cy="26" r="4.2" fill="rgba(217, 179, 108, 0.22)" />
+          <circle cx="19" cy="38" r="3.1" fill="rgba(217, 179, 108, 0.18)" />
+          <circle cx="27" cy="44" r="2.5" fill="rgba(217, 179, 108, 0.2)" />
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Festive Lights Along the Bottom Edge -->
+  <div class="bottom-lights" id="bottomLights">
+    <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+    <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+    <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+    <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+  </div>
+
+  <div class="container">
+    <header>
+      <div class="festive-title">🎄 Secret Santa</div>
+      <p class="subtitle">One account. One spin. Total secrecy until Christmas.</p>
+      <div class="header-pills">
+        <div class="mode-pill" id="connectionBadge">🌐 Open in Safari or Chrome</div>
+        <button type="button" class="sound-pill" id="soundToggleBtn">🔊 Sound On</button>
+      </div>
+    </header>
+
+    <!-- AUTH SCREEN -->
+    <section id="authSection" class="card">
+      <h2 id="authHeading">🎅 Join the Family Draw</h2>
+      <p class="desc" id="authSubdesc">Register with your own name and email so your spin stays strictly locked to your account.</p>
+
+      <div id="authError" class="alert hidden"></div>
+
+      <form id="authForm">
+        <div class="field" id="nameFieldWrap">
+          <label for="displayName">Your First Name (or Nickname)</label>
+          <input type="text" id="displayName" placeholder="e.g. Leonard" required />
+        </div>
+        <div class="field">
+          <label for="emailInput">Email Address</label>
+          <input type="email" id="emailInput" placeholder="you@example.com" required />
+        </div>
+        <div class="field">
+          <label for="passwordInput">Password</label>
+          <input type="password" id="passwordInput" placeholder="At least 6 characters" required minlength="6" />
+        </div>
+        <button type="submit" class="btn btn-crimson" id="authSubmitBtn">Create My Account & Enter</button>
+      </form>
+
+      <div class="auth-toggle">
+        <span id="toggleAuthMode">Already registered? Sign in instead</span>
+      </div>
+    </section>
+
+    <!-- MAIN APP -->
+    <section id="appSection" class="hidden">
+      <div class="topbar-user">
+        <span>🎄 Signed in as <strong id="currentUserLabel" style="color: var(--gold);"></strong></span>
+        <button id="signOutBtn" class="btn-ghost" style="padding: 0.3rem 0.65rem; border-radius: 8px; font-size: 0.78rem; cursor: pointer;">Sign Out</button>
+      </div>
+
+      <div id="removedCard" class="card hidden">
+        <h2>👋 You are not on the list</h2>
+        <p class="desc">The organizer removed you from this draw. Message them if that was a mistake.</p>
+      </div>
+
+      <div id="previewBar" class="exclusion-panel hidden">
+        <div style="font-size: 0.82rem; color: var(--gold-soft); margin-bottom: 0.5rem;">🧪 <strong>Preview Lab:</strong> practice run with pretend family. Nothing touches real data.</div>
+        <div class="exclusion-row">
+          <select id="previewAs"></select>
+          <button type="button" id="exitPreviewBtn" class="btn btn-ghost" style="width: auto; padding: 0.72rem 0.85rem;">Exit</button>
+        </div>
+      </div>
+
+      <!-- Step A: Waiting Lobby -->
+      <div id="lobbyCard" class="card">
+        <h2>🕯️ Family Lobby</h2>
+        <p class="desc">Family members registered so far:</p>
+
+        <div class="player-grid" id="lobbyPlayerList"></div>
+
+        <div id="adminNote" class="alert hidden"></div>
+
+        <div id="verifyNote" class="alert hidden">
+          Check your email inbox (and spam folder) and click the verification link to unlock organizer controls.
+          <button type="button" id="verifiedBtn" class="btn btn-ghost" style="margin-top: 0.6rem;">I have verified my email</button>
+        </div>
+
+        <!-- Admin-Only Controls (Invisible to other participants) -->
+        <div id="adminControls" class="hidden">
+          <div class="exclusion-panel">
+            <label style="margin-bottom: 0.15rem;">💑 Organizer-Only Couple Exclusions</label>
+            <p style="font-size: 0.78rem; color: var(--muted);">Add any couples who should not draw each other (hidden from everyone else):</p>
+            <div class="exclusion-row">
+              <select id="exPersonA"></select>
+              <span style="color: var(--gold); font-weight: bold;">↔</span>
+              <select id="exPersonB"></select>
+              <button type="button" id="addExclusionBtn" class="btn btn-ghost" style="width: auto; padding: 0.72rem 0.85rem;">Add</button>
+            </div>
+            <div class="exclusion-tags" id="exclusionTags"></div>
+          </div>
+
+          <button id="lockDrawBtn" class="btn btn-gold">🔒 Lock Family & Start Blind Draw</button>
+          <p style="font-size: 0.76rem; color: var(--muted); text-align: center; margin-top: 0.5rem;">
+            Only visible to you. Pairings go straight into private vaults so you stay surprised too.
+          </p>
+          <button id="startFreshBtn" class="btn btn-ghost" style="margin-top: 0.75rem;">🧹 Start fresh (remove everyone but me)</button>
+        </div>
+
+        <div id="nonAdminWaitNote" class="hidden" style="text-align: center; padding: 0.85rem; background: rgba(255,255,255,0.05); border-radius: 12px; font-size: 0.86rem; color: var(--gold-soft); margin-top: 0.75rem;">
+          ⏳ Waiting for the organizer to start the draw once everyone has joined...
+        </div>
+      </div>
+
+      <!-- Step B: The Animal Wheel -->
+      <div id="wheelCard" class="card hidden">
+        <h2>🎡 Spin the Animal Wheel</h2>
+        <p class="desc">The wheel shows festive animals—not family names—so anyone glancing at your phone won't spoil who you got.</p>
+
+        <div class="wheel-stage">
+          <div class="wheel-wrapper">
+            <div class="wheel-pointer"></div>
+            <canvas id="santaWheel" width="520" height="520"></canvas>
+            <div class="wheel-hub">🎅</div>
+          </div>
+          <button id="spinBtn" class="btn btn-crimson">✨ Spin My Secret Animal</button>
+        </div>
+      </div>
+
+      <!-- Step C: Private Vault Reveal -->
+      <div id="vaultCard" class="card hidden">
+        <h2>🔐 Your Secret Santa Vault</h2>
+        <p class="desc">Your spin is permanently locked to your account. Press and hold below only when nobody is looking over your shoulder.</p>
+
+        <div class="vault-box">
+          <div class="animal-pill" id="assignedAnimalBadge">🦁 Animal Badge</div>
+
+          <div class="secret-reveal-area" id="holdRevealArea">
+            <div id="hiddenPrompt">
+              <div style="font-size: 1.65rem; margin-bottom: 0.25rem;">👁️‍🗨️</div>
+              <div class="hold-instruction"><strong>Press & Hold</strong> to peek at your person</div>
+            </div>
+            <div id="revealedContent" class="hidden">
+              <div style="font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em;">You are gifting</div>
+              <div class="target-name" id="secretTargetName">---</div>
+            </div>
+          </div>
+        </div>
+
+        <p style="font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 1rem;">
+          Keep it completely secret until Christmas Day! Gift from the heart. 🎄
+        </p>
+      </div>
+
+      <!-- Anonymous Spin Counter (Shows only spin count, e.g. "8 spins") -->
+      <div id="progressCard" class="card hidden">
+        <h2>🎡 Draw Activity</h2>
+        <div class="spin-counter-box">
+          <div class="spin-counter-number" id="spinCounterText">0 spins</div>
+        </div>
+        <button id="resetDrawBtn" class="btn btn-ghost hidden" style="margin-top: 0.9rem;">🔄 Reset and Redraw (organizer only)</button>
+      </div>
+
+      <div id="labCard" class="card hidden">
+        <h2>🧪 Preview Lab</h2>
+        <p class="desc">Only you can see this. Try the whole flow with pretend family: lock the draw, spin, peek and reset. Real data is never touched.</p>
+        <button id="startPreviewBtn" class="btn btn-gold">Start Preview</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="confirmModal" class="hidden" style="position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+    <div class="card" style="max-width: 360px; margin: 0;">
+      <p id="confirmText" style="margin-bottom: 1rem; line-height: 1.5;"></p>
+      <div style="display: flex; gap: 0.6rem;">
+        <button id="confirmNo" class="btn btn-ghost">Cancel</button>
+        <button id="confirmOk" class="btn btn-crimson">Yes</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ADMIN_EMAIL = "leomukugize@gmail.com";
+
+    // Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyB-Xr4dHeUamv4ayLD0C2pEjLQ3L_VmbRQ",
+  authDomain: "secret-santa-d5cae.firebaseapp.com",
+  projectId: "secret-santa-d5cae",
+  storageBucket: "secret-santa-d5cae.firebasestorage.app",
+  messagingSenderId: "885998682126",
+  appId: "1:885998682126:web:e3c543a1d0da9b28657c5f"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+
+    const IS_CONFIGURED = FIREBASE_CONFIG.apiKey !== "YOUR_API_KEY";
+
+    const WHEEL_SLICES = [
+      { label: "Lion", color: "#d97706", icon: "🦁" },
+      { label: "Zebra", color: "#334155", icon: "🦓" },
+      { label: "Giraffe", color: "#b45309", icon: "🦒" },
+      { label: "Flamingo", color: "#db2777", icon: "🦩" },
+      { label: "Elephant", color: "#2563eb", icon: "🐘" },
+      { label: "Cheetah", color: "#dc2626", icon: "🐆" },
+      { label: "Penguin", color: "#0d9488", icon: "🐧" },
+      { label: "Eagle", color: "#15803d", icon: "🦅" }
+    ];
+
+    // Enhance night sky with extra twinkling stars and drifting snowflakes
+    (function enhanceNightSky() {
+      const sky = document.getElementById("nightSky");
+      for (let i = 0; i < 36; i++) {
+        const star = document.createElement("div");
+        star.className = "star";
+        const size = (Math.random() * 2 + 1) + "px";
+        star.style.width = size;
+        star.style.height = size;
+        star.style.left = Math.random() * 100 + "vw";
+        star.style.top = Math.random() * 58 + "vh";
+        star.style.animationDuration = (Math.random() * 2.4 + 1.4) + "s";
+        star.style.animationDelay = (Math.random() * 3) + "s";
+        sky.appendChild(star);
+      }
+      const flakes = ["❄", "❅", "❆", "•"];
+      for (let i = 0; i < 48; i++) {
+        const flake = document.createElement("div");
+        flake.className = "snowflake";
+        flake.textContent = flakes[i % flakes.length];
+        flake.style.left = Math.random() * 100 + "vw";
+        flake.style.fontSize = (Math.random() * 11 + 8) + "px";
+        flake.style.opacity = (Math.random() * 0.45 + 0.35).toFixed(2);
+        flake.style.animationDuration = (Math.random() * 7 + 6) + "s";
+        flake.style.animationDelay = (Math.random() * 8) + "s";
+        sky.appendChild(flake);
+      }
+    })();
+
+    // ---------- Sound Effects Engine (Web Audio API - Works on iPhone & Android) ----------
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // Unlock audio on first touch/click anywhere on mobile
+    ["touchstart", "mousedown"].forEach(evt => {
+      window.addEventListener(evt, () => ensureAudio(), { once: true, passive: true });
+    });
+
+    function playTone(freq, duration, type = "sine", volume = 0.08, delay = 0) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function playWheelTick(progress) {
+      if (navigator.vibrate) navigator.vibrate(10);
+      // Crisp wooden peg click + subtle sleigh-bell shimmer that deepens as the wheel slows
+      const pitch = 980 - progress * 340;
+      playTone(pitch, 0.045, "triangle", 0.11, 0);
+      playTone(pitch * 2.1, 0.03, "sine", 0.035, 0);
+    }
+
+    function playWheelLandChime() {
+      if (navigator.vibrate) navigator.vibrate([30, 40, 60]);
+      // Warm festive 4-note sleigh bell arpeggio (C5 - E5 - G5 - C6)
+      [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+        playTone(freq, 0.55, "sine", 0.11, i * 0.09);
+        playTone(freq * 2, 0.35, "triangle", 0.03, i * 0.09);
+      });
+    }
+
+    function playVaultRevealSound() {
+      if (navigator.vibrate) navigator.vibrate(18);
+      // Soft magical sparkle chime when peeking at your recipient
+      [587.33, 739.99, 880.00, 1174.66].forEach((freq, i) => {
+        playTone(freq, 0.42, "sine", 0.075, i * 0.055);
+      });
+    }
+
+    function playClickChime() {
+      playTone(660, 0.09, "sine", 0.06, 0);
+    }
+
+    document.getElementById("soundToggleBtn").onclick = () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById("soundToggleBtn").textContent = soundEnabled ? "🔊 Sound On" : "🔇 Muted";
+      if (soundEnabled) {
+        ensureAudio();
+        playClickChime();
+      }
+    };
+
+    // ---------- App State & Helpers ----------
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let isSignUpMode = true;
+    let signingUp = false;
+    let coupleExclusions = [];
+    let cachedPlayers = {};
+    let playersLoaded = false;
+    let cachedConfig = { locked: false };
+    let cachedVault = null;
+    let unsubPlayers = null, unsubConfig = null, unsubVault = null, unsubAdmin = null;
+    let isSpinning = false;
+    let preview = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(t) {
+      return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+    function isAdminUser(u) {
+      return !!u && (u.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase() && u.emailVerified === true;
+    }
+    function note(msg) {
+      const el = $("adminNote");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 6500);
+    }
+    function askConfirm(msg, okLabel) {
+      playClickChime();
+      return new Promise(resolve => {
+        const m = $("confirmModal"), ok = $("confirmOk"), no = $("confirmNo");
+        $("confirmText").textContent = msg;
+        ok.textContent = okLabel || "Yes";
+        m.classList.remove("hidden");
+        const done = (v) => {
+          m.classList.add("hidden");
+          ok.onclick = null;
+          no.onclick = null;
+          playClickChime();
+          resolve(v);
+        };
+        ok.onclick = () => done(true);
+        no.onclick = () => done(false);
+      });
+    }
+
+    function rand(n) {
+      const buf = new Uint32Array(1);
+      const limit = Math.floor(4294967296 / n) * n;
+      let x;
+      do { crypto.getRandomValues(buf); x = buf[0]; } while (x >= limit);
+      return x % n;
+    }
+    function shuffle(a) {
+      const r = [...a];
+      for (let i = r.length - 1; i > 0; i--) {
+        const j = rand(i + 1);
+        [r[i], r[j]] = [r[j], r[i]];
+      }
+      return r;
+    }
+    function generateDerangementWithExclusions(list, exclusions) {
+      const n = list.length;
+      const modes = n >= 4 ? [true, false] : [false];
+      for (const noSwaps of modes) {
+        for (let attempt = 0; attempt < 5000; attempt++) {
+          const arr = shuffle(list);
+          const valid = arr.every((target, idx) => {
+            const giver = list[idx];
+            if (target.uid === giver.uid) return false;
+            if (exclusions.some(([a, b]) => (a === giver.uid && b === target.uid) || (b === giver.uid && a === target.uid))) return false;
+            if (noSwaps) {
+              const tIdx = list.findIndex(p => p.uid === target.uid);
+              if (arr[tIdx].uid === giver.uid) return false;
+            }
+            return true;
+          });
+          if (valid) return arr;
+        }
+      }
+      return null;
+    }
+
+    // ---------- Setup Check ----------
+    if (!IS_CONFIGURED) {
+      $("connectionBadge").textContent = "⚙️ Paste your Firebase config to go live";
+      $("authSubmitBtn").disabled = true;
+      const el = $("authError");
+      el.textContent = "Firebase is not connected yet. Paste your Firebase config into the FIREBASE_CONFIG block in index.html, then host on GitHub Pages.";
+      el.classList.remove("hidden");
+    } else {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      auth = firebase.auth();
+      db = firebase.firestore();
+      $("connectionBadge").textContent = "🟢 Live Online Mode (Real-Time Sync)";
+    }
+
+    // ---------- Auth ----------
+    const toggleAuthMode = $("toggleAuthMode");
+    const authError = $("authError");
+
+    toggleAuthMode.onclick = () => {
+      playClickChime();
+      isSignUpMode = !isSignUpMode;
+      $("authHeading").textContent = isSignUpMode ? "🎅 Join the Family Draw" : "🎄 Welcome Back";
+      $("authSubdesc").textContent = isSignUpMode
+        ? "Register with your own name and email so your spin stays strictly locked to your account."
+        : "Sign in with your email to access your Secret Santa wheel or vault.";
+      $("nameFieldWrap").classList.toggle("hidden", !isSignUpMode);
+      $("displayName").required = isSignUpMode;
+      $("authSubmitBtn").textContent = isSignUpMode ? "Create My Account & Enter" : "Sign In";
+      toggleAuthMode.textContent = isSignUpMode ? "Already registered? Sign in instead" : "First time here? Create your account";
+      authError.classList.add("hidden");
+    };
+
+    $("authForm").onsubmit = async (e) => {
+      e.preventDefault();
+      if (!IS_CONFIGURED) return;
+      ensureAudio();
+      authError.classList.add("hidden");
+      const name = $("displayName").value.trim();
+      const email = $("emailInput").value.trim().toLowerCase();
+      const password = $("passwordInput").value;
+      try {
+        if (isSignUpMode) {
+          signingUp = true;
+          const cred = await auth.createUserWithEmailAndPassword(email, password);
+          try {
+            const stateSnap = await db.collection("config").doc("state").get();
+            if (stateSnap.exists && stateSnap.data().locked === true) {
+              await cred.user.delete();
+              throw new Error("The family draw has already been locked. New members cannot join this draw.");
+            }
+            await cred.user.updateProfile({ displayName: name });
+            await db.collection("players").doc(cred.user.uid).set({ uid: cred.user.uid, name, hasSpun: false });
+            try { await cred.user.sendEmailVerification(); } catch (x) { console.warn(x); }
+          } catch (x) {
+            if (auth.currentUser && auth.currentUser.uid === cred.user.uid && !cred.user.emailVerified) {
+              try { await cred.user.delete(); } catch (cleanupErr) { console.warn(cleanupErr); }
+            }
+            throw x;
+          }
+          signingUp = false;
+          playClickChime();
+          renderUI();
+        } else {
+          await auth.signInWithEmailAndPassword(email, password);
+          playClickChime();
+        }
+      } catch (err) {
+        signingUp = false;
+        authError.textContent = err.message;
+        authError.classList.remove("hidden");
+      }
+    };
+
+    if (IS_CONFIGURED) {
+      auth.onAuthStateChanged(user => {
+        if (user) {
+          currentUser = user;
+          onUserSignedIn(user);
+        } else {
+          cleanupListeners();
+          currentUser = null;
+          preview = null;
+          playersLoaded = false;
+          $("authSection").classList.remove("hidden");
+          $("appSection").classList.add("hidden");
+        }
+      });
+    }
+
+    function cleanupListeners() {
+      [unsubPlayers, unsubConfig, unsubVault, unsubAdmin].forEach(u => { if (u) u(); });
+      unsubPlayers = unsubConfig = unsubVault = unsubAdmin = null;
+    }
+
+    $("signOutBtn").onclick = () => {
+      playClickChime();
+      if (IS_CONFIGURED) auth.signOut();
+    };
+
+    $("verifiedBtn").onclick = async () => {
+      playClickChime();
+      try {
+        await auth.currentUser.reload();
+        await auth.currentUser.getIdToken(true);
+        currentUser = auth.currentUser;
+        onUserSignedIn(currentUser);
+        renderUI();
+      } catch (e) { note(e.message); }
+    };
+
+    function onUserSignedIn(user) {
+      $("authSection").classList.add("hidden");
+      $("appSection").classList.remove("hidden");
+      drawAnimalWheel();
+      cleanupListeners();
+      playersLoaded = false;
+      unsubPlayers = db.collection("players").onSnapshot(snap => {
+        cachedPlayers = {};
+        snap.forEach(doc => { cachedPlayers[doc.id] = doc.data(); });
+        playersLoaded = true;
+        renderUI();
+      }, err => note("Could not load the family list: " + err.message));
+      unsubConfig = db.collection("config").doc("state").onSnapshot(doc => {
+        cachedConfig = doc.exists ? doc.data() : { locked: false };
+        renderUI();
+      });
+      unsubVault = db.collection("vaults").doc(user.uid).onSnapshot(doc => {
+        cachedVault = doc.exists ? doc.data() : null;
+        renderUI();
+      });
+      if (isAdminUser(user)) {
+        unsubAdmin = db.collection("admin").doc("settings").onSnapshot(doc => {
+          if (preview) return;
+          const d = doc.exists ? doc.data() : {};
+          coupleExclusions = (d.exclusions || []).map(x => [x.a, x.b]);
+          renderExclusionTags();
+        });
+      }
+    }
+
+    // ---------- Preview Lab (Organizer Only, In-Memory) ----------
+    const PREVIEW_NAMES = ["Mum", "Dad", "Big Sis", "Bro", "Aunt Joy", "Uncle Sam"];
+    let savedExclusions = [];
+    function startPreview() {
+      playClickChime();
+      if (!preview) savedExclusions = coupleExclusions;
+      preview = { players: {}, config: { locked: false }, vaults: {}, as: "p0" };
+      PREVIEW_NAMES.forEach((n, i) => { preview.players["p" + i] = { uid: "p" + i, name: n, hasSpun: false }; });
+      coupleExclusions = [];
+      isSpinning = false;
+      renderUI();
+    }
+    function stopPreview() {
+      playClickChime();
+      preview = null;
+      coupleExclusions = savedExclusions;
+      isSpinning = false;
+      renderUI();
+    }
+    $("startPreviewBtn").onclick = startPreview;
+    $("exitPreviewBtn").onclick = stopPreview;
+    $("previewAs").onchange = (e) => {
+      playClickChime();
+      preview.as = e.target.value;
+      isSpinning = false;
+      renderUI();
+    };
+
+    // ---------- Rendering ----------
+    function renderUI() {
+      if (!currentUser) return;
+      const admin = isAdminUser(currentUser);
+      const v = preview
+        ? { players: preview.players, config: preview.config, vault: preview.vaults[preview.as] || null, meUid: preview.as }
+        : { players: cachedPlayers, config: cachedConfig, vault: cachedVault, meUid: currentUser.uid };
+      const playerList = Object.values(v.players);
+      const me = v.players[v.meUid];
+      const locked = !!v.config.locked;
+
+      const needsVerify = (currentUser.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase() && !currentUser.emailVerified;
+      $("verifyNote").classList.toggle("hidden", !needsVerify);
+      $("currentUserLabel").textContent = preview ? "Preview Lab" : (cachedPlayers[currentUser.uid]?.name || currentUser.displayName || currentUser.email);
+      $("previewBar").classList.toggle("hidden", !preview);
+      $("labCard").classList.toggle("hidden", !admin || !!preview);
+      $("resetDrawBtn").classList.toggle("hidden", !admin);
+      $("adminControls").classList.toggle("hidden", !admin);
+      $("nonAdminWaitNote").classList.toggle("hidden", admin || needsVerify);
+
+      const removed = !preview && playersLoaded && !me && !admin && !signingUp;
+      $("removedCard").classList.toggle("hidden", !removed);
+
+      const lobbyCard = $("lobbyCard"), wheelCard = $("wheelCard"), vaultCard = $("vaultCard"), progressCard = $("progressCard");
+      if (removed) {
+        [lobbyCard, wheelCard, vaultCard, progressCard].forEach(c => c.classList.add("hidden"));
+        return;
+      }
+
+      if (preview) {
+        const sel = $("previewAs");
+        sel.innerHTML = "";
+        playerList.forEach(p => sel.add(new Option("Preview as " + p.name, p.uid)));
+        sel.value = preview.as;
+      }
+
+      if (admin && !locked) populateExclusionSelects(playerList);
+
+      const lobbyList = $("lobbyPlayerList");
+      lobbyList.innerHTML = "";
+      playerList.forEach(p => {
+        const chip = document.createElement("div");
+        chip.className = "player-chip";
+        chip.innerHTML = `<span>🎄</span><span class="player-name" style="flex: 1;">${esc(p.name)}</span>`;
+        if (admin && !locked && p.uid !== v.meUid && p.uid !== currentUser.uid) {
+          const x = document.createElement("button");
+          x.type = "button";
+          x.title = "Remove";
+          x.textContent = "×";
+          x.style.cssText = "background: none; border: none; color: #fca5a5; font-size: 1.1rem; cursor: pointer;";
+          x.onclick = () => removeMember(p.uid);
+          chip.appendChild(x);
+        }
+        lobbyList.appendChild(chip);
+      });
+      $("startFreshBtn").classList.toggle("hidden", !admin || locked);
+
+      if (!locked) {
+        lobbyCard.classList.remove("hidden");
+        wheelCard.classList.add("hidden");
+        vaultCard.classList.add("hidden");
+        progressCard.classList.add("hidden");
+        return;
+      }
+
+      lobbyCard.classList.add("hidden");
+      progressCard.classList.remove("hidden");
+      const spunCount = playerList.filter(p => p.hasSpun).length;
+      $("spinCounterText").textContent = spunCount + (spunCount === 1 ? " spin" : " spins");
+
+      if (me && !me.hasSpun) {
+        wheelCard.classList.remove("hidden");
+        vaultCard.classList.add("hidden");
+        if (!isSpinning) {
+          $("santaWheel").style.transform = "rotate(0deg)";
+          const spinBtn = $("spinBtn");
+          spinBtn.disabled = false;
+          spinBtn.textContent = "✨ Spin My Secret Animal";
+        }
+      } else if (v.vault) {
+        wheelCard.classList.add("hidden");
+        vaultCard.classList.remove("hidden");
+        const slice = WHEEL_SLICES[v.vault.sliceIndex % WHEEL_SLICES.length];
+        const badge = $("assignedAnimalBadge");
+        badge.textContent = `${slice.icon} ${slice.label}`;
+        badge.style.background = slice.color;
+        badge.style.color = "#fff";
+        $("secretTargetName").textContent = v.vault.targetName;
+      } else {
+        wheelCard.classList.add("hidden");
+        vaultCard.classList.add("hidden");
+      }
+    }
+
+    // ---------- Exclusions (Organizer Only) ----------
+    function saveExclusions() {
+      if (preview || !IS_CONFIGURED) return;
+      db.collection("admin").doc("settings").set({ exclusions: coupleExclusions.map(([a, b]) => ({ a, b })) }).catch(e => note(e.message));
+    }
+    function populateExclusionSelects(list) {
+      const selA = $("exPersonA"), selB = $("exPersonB");
+      const prevA = selA.value, prevB = selB.value;
+      selA.innerHTML = "";
+      selB.innerHTML = "";
+      list.forEach((p, idx) => {
+        selA.add(new Option(p.name, p.uid));
+        selB.add(new Option(p.name, p.uid));
+        if (idx === 1 && !prevB) selB.selectedIndex = 1;
+      });
+      if (prevA) selA.value = prevA;
+      if (prevB) selB.value = prevB;
+      renderExclusionTags();
+    }
+    $("addExclusionBtn").onclick = () => {
+      playClickChime();
+      const a = $("exPersonA").value, b = $("exPersonB").value;
+      if (!a || !b || a === b) { note("Pick two different family members."); return; }
+      const exists = coupleExclusions.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+      if (!exists) {
+        coupleExclusions.push([a, b]);
+        saveExclusions();
+        renderExclusionTags();
+      }
+    };
+    function renderExclusionTags() {
+      const wrap = $("exclusionTags");
+      const names = preview ? preview.players : cachedPlayers;
+      wrap.innerHTML = "";
+      coupleExclusions.forEach(([uidA, uidB], idx) => {
+        const tag = document.createElement("span");
+        tag.className = "ex-tag";
+        tag.innerHTML = `${esc(names[uidA]?.name || "Unknown")} ↔ ${esc(names[uidB]?.name || "Unknown")} <button type="button" title="Remove">×</button>`;
+        tag.querySelector("button").onclick = () => {
+          playClickChime();
+          coupleExclusions.splice(idx, 1);
+          saveExclusions();
+          renderExclusionTags();
+        };
+        wrap.appendChild(tag);
+      });
+    }
+
+    // ---------- Organizer Actions ----------
+    async function removeMember(uid) {
+      const pool = preview ? preview.players : cachedPlayers;
+      const name = pool[uid]?.name || "this person";
+      if (!(await askConfirm(`Remove ${name} from the family list?`, "Remove"))) return;
+      coupleExclusions = coupleExclusions.filter(([a, b]) => a !== uid && b !== uid);
+      if (preview) { delete preview.players[uid]; renderUI(); return; }
+      try {
+        await db.collection("players").doc(uid).delete();
+        saveExclusions();
+      } catch (e) { note("Could not remove: " + e.message); }
+    }
+
+    $("lockDrawBtn").onclick = async () => {
+      playClickChime();
+      const list = Object.values(preview ? preview.players : cachedPlayers);
+      if (list.length < 3) { note("You need at least 3 people before locking the draw."); return; }
+      const targets = generateDerangementWithExclusions(list, coupleExclusions);
+      if (!targets) { note("No valid draw exists with those couple exclusions. Remove one pair or wait for more people to join."); return; }
+      const colorIdx = shuffle(list.map((_, i) => i % WHEEL_SLICES.length));
+      const vaults = {};
+      list.forEach((giver, i) => {
+        vaults[giver.uid] = { targetUid: targets[i].uid, targetName: targets[i].name, sliceIndex: colorIdx[i] };
+      });
+      if (preview) {
+        preview.vaults = vaults;
+        preview.config = { locked: true };
+        playWheelLandChime();
+        renderUI();
+        return;
+      }
+      try {
+        const batch = db.batch();
+        list.forEach(giver => batch.set(db.collection("vaults").doc(giver.uid), vaults[giver.uid]));
+        batch.set(db.collection("config").doc("state"), { locked: true });
+        await batch.commit();
+        playWheelLandChime();
+      } catch (e) { note("Could not lock the draw: " + e.message); }
+    };
+
+    $("resetDrawBtn").onclick = async () => {
+      if (!(await askConfirm("Reset the draw? Every pairing and spin is erased and everyone goes back to the lobby.", "Reset"))) return;
+      if (preview) {
+        Object.values(preview.players).forEach(p => { p.hasSpun = false; });
+        preview.vaults = {};
+        preview.config = { locked: false };
+        isSpinning = false;
+        renderUI();
+        return;
+      }
+      try {
+        const batch = db.batch();
+        Object.values(cachedPlayers).forEach(p => {
+          batch.delete(db.collection("vaults").doc(p.uid));
+          batch.update(db.collection("players").doc(p.uid), { hasSpun: false });
+        });
+        batch.set(db.collection("config").doc("state"), { locked: false });
+        await batch.commit();
+      } catch (e) { note("Could not reset: " + e.message); }
+    };
+
+    $("startFreshBtn").onclick = async () => {
+      if (!(await askConfirm("Remove everyone except you and clear the draw? Use this between a test group and the real family.", "Start fresh"))) return;
+      if (preview) { startPreview(); return; }
+      try {
+        const batch = db.batch();
+        Object.values(cachedPlayers).forEach(p => {
+          batch.delete(db.collection("vaults").doc(p.uid));
+          if (p.uid === currentUser.uid) batch.update(db.collection("players").doc(p.uid), { hasSpun: false });
+          else batch.delete(db.collection("players").doc(p.uid));
+        });
+        batch.set(db.collection("config").doc("state"), { locked: false });
+        batch.set(db.collection("admin").doc("settings"), { exclusions: [] });
+        await batch.commit();
+      } catch (e) { note("Could not start fresh: " + e.message); }
+    };
+
+    // ---------- Wheel ----------
+    function drawAnimalWheel() {
+      const canvas = $("santaWheel");
+      const ctx = canvas.getContext("2d");
+      const cx = canvas.width / 2, cy = canvas.height / 2;
+      const radius = cx - 6;
+      const arc = (2 * Math.PI) / WHEEL_SLICES.length;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      WHEEL_SLICES.forEach((slice, i) => {
+        const startAngle = i * arc - Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, startAngle + arc);
+        ctx.closePath();
+        ctx.fillStyle = slice.color;
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "rgba(255,255,255,0.35)";
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(startAngle + arc / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+        ctx.shadowBlur = 4;
+        ctx.font = "700 22px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText(`${slice.label} ${slice.icon}`, radius - 26, 8);
+        ctx.restore();
+      });
+    }
+
+    function runSpin(finalAngle, onDone) {
+      const canvas = $("santaWheel");
+      const sliceDeg = 360 / WHEEL_SLICES.length;
+      const T = 5.5, S = 5.5, R = 0.5, K = 3.2;
+      const totalDuration = T + S;
+      const factor = R / 2 + (T - R) + S / K;
+      const turns = Math.max(1, Math.round((780 * factor - finalAngle) / 360));
+      const total = turns * 360 + finalAngle;
+      const v0 = total / factor;
+      const fastDist = v0 * (R / 2 + (T - R));
+      const pos = (t) => {
+        if (t < R) return v0 * t * t / (2 * R);
+        if (t < T) return v0 * (R / 2 + (t - R));
+        const u = Math.min((t - T) / S, 1);
+        return fastDist + (v0 * S / K) * (1 - Math.pow(1 - u, K));
+      };
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        canvas.style.transform = `rotate(${total}deg)`;
+        playWheelLandChime();
+        onDone();
+      };
+      const start = performance.now();
+      let lastSlice = 0;
+      function frame(now) {
+        if (finished) return;
+        const t = Math.min((now - start) / 1000, totalDuration);
+        const a = pos(t);
+        canvas.style.transform = `rotate(${a}deg)`;
+        const sl = Math.floor(a / sliceDeg);
+        if (sl !== lastSlice) {
+          lastSlice = sl;
+          playWheelTick(t / totalDuration);
+        }
+        if (t < totalDuration) requestAnimationFrame(frame);
+        else finish();
+      }
+      requestAnimationFrame(frame);
+      setTimeout(finish, totalDuration * 1000 + 800);
+    }
+
+    $("spinBtn").onclick = () => {
+      const vault = preview ? preview.vaults[preview.as] : cachedVault;
+      if (!vault || isSpinning) return;
+      ensureAudio();
+      isSpinning = true;
+      const spinBtn = $("spinBtn");
+      spinBtn.disabled = true;
+      spinBtn.textContent = "🎄 Spinning...";
+
+      const sliceDeg = 360 / WHEEL_SLICES.length;
+      const jitter = (rand(1000) / 1000 - 0.5) * sliceDeg * 0.6;
+      const targetDeg = vault.sliceIndex * sliceDeg + sliceDeg / 2 + jitter;
+      const finalAngle = ((360 - targetDeg) % 360 + 360) % 360;
+
+      runSpin(finalAngle, () => {
+        setTimeout(async () => {
+          try {
+            if (preview) preview.players[preview.as].hasSpun = true;
+            else await db.collection("players").doc(currentUser.uid).update({ hasSpun: true });
+          } catch (e) {
+            note("Could not save your spin: " + e.message);
+          } finally {
+            isSpinning = false;
+            renderUI();
+          }
+        }, 1100);
+      });
+    };
+
+    // ---------- Secret Vault Press & Hold ----------
+    const holdArea = $("holdRevealArea");
+    const hiddenPrompt = $("hiddenPrompt");
+    const revealedContent = $("revealedContent");
+    let vaultSoundPlayed = false;
+
+    function showSecret() {
+      if (!vaultSoundPlayed) {
+        playVaultRevealSound();
+        vaultSoundPlayed = true;
+      }
+      holdArea.classList.add("revealed");
+      hiddenPrompt.classList.add("hidden");
+      revealedContent.classList.remove("hidden");
+    }
+    function hideSecret() {
+      vaultSoundPlayed = false;
+      holdArea.classList.remove("revealed");
+      hiddenPrompt.classList.remove("hidden");
+      revealedContent.classList.add("hidden");
+    }
+    holdArea.addEventListener("mousedown", showSecret);
+    holdArea.addEventListener("touchstart", (e) => { e.preventDefault(); showSecret(); });
+    holdArea.addEventListener("contextmenu", e => e.preventDefault());
+    window.addEventListener("mouseup", hideSecret);
+    window.addEventListener("touchend", hideSecret);
+    window.addEventListener("touchcancel", hideSecret);
+    document.addEventListener("visibilitychange", hideSecret);
+  </script>
+</body>
+</html>
