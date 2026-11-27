@@ -617,7 +617,7 @@
           <label for="emailInput">Email Address</label>
           <input type="email" id="emailInput" placeholder="you@example.com" required />
         </div>
-      <div class="field">
+        <div class="field">
           <label for="passwordInput">Password</label>
           <div style="position: relative; display: flex; align-items: center;">
             <input type="password" id="passwordInput" placeholder="At least 6 characters" required minlength="6" style="padding-right: 4.2rem;" />
@@ -764,15 +764,15 @@
   <script>
     const ADMIN_EMAIL = "leomukugize@gmail.com";
 
-// Your web app's Firebase configuration
-const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyB-Xr4dHeUamv4ayLD0C2pEjLQ3L_VmbRQ",
-  authDomain: "secret-santa-d5cae.firebaseapp.com",
-  projectId: "secret-santa-d5cae",
-  storageBucket: "secret-santa-d5cae.firebasestorage.app",
-  messagingSenderId: "885998682126",
-  appId: "1:885998682126:web:e3c543a1d0da9b28657c5f"
-};
+    // Your web app's Firebase configuration
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyB-Xr4dHeUamv4ayLD0C2pEjLQ3L_VmbRQ",
+      authDomain: "secret-santa-d5cae.firebaseapp.com",
+      projectId: "secret-santa-d5cae",
+      storageBucket: "secret-santa-d5cae.firebasestorage.app",
+      messagingSenderId: "885998682126",
+      appId: "1:885998682126:web:e3c543a1d0da9b28657c5f"
+    };
 
     const IS_CONFIGURED = FIREBASE_CONFIG.apiKey !== "YOUR_API_KEY";
 
@@ -999,14 +999,15 @@ const FIREBASE_CONFIG = {
     const authError = $("authError");
 
     const togglePasswordBtn = $("togglePasswordBtn");
-const passwordInput = $("passwordInput");
-togglePasswordBtn.onclick = () => {
-  const isHidden = passwordInput.type === "password";
-  passwordInput.type = isHidden ? "text" : "password";
-  togglePasswordBtn.textContent = isHidden ? "Hide" : "Show";
-  togglePasswordBtn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
-  playClickChime();
-};
+    const passwordInput = $("passwordInput");
+    togglePasswordBtn.onclick = () => {
+      const isHidden = passwordInput.type === "password";
+      passwordInput.type = isHidden ? "text" : "password";
+      togglePasswordBtn.textContent = isHidden ? "Hide" : "Show";
+      togglePasswordBtn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+      playClickChime();
+    };
+
     toggleAuthMode.onclick = () => {
       playClickChime();
       isSignUpMode = !isSignUpMode;
@@ -1018,8 +1019,9 @@ togglePasswordBtn.onclick = () => {
       $("displayName").required = isSignUpMode;
       $("authSubmitBtn").textContent = isSignUpMode ? "Create My Account & Enter" : "Sign In";
       toggleAuthMode.textContent = isSignUpMode ? "Already registered? Sign in instead" : "First time here? Create your account";
-    passwordInput.type = "password";
-togglePasswordBtn.textContent = "Show";
+      authError.classList.add("hidden");
+      passwordInput.type = "password";
+      togglePasswordBtn.textContent = "Show";
     };
 
     $("authForm").onsubmit = async (e) => {
@@ -1041,7 +1043,12 @@ togglePasswordBtn.textContent = "Show";
               throw new Error("The family draw has already been locked. New members cannot join this draw.");
             }
             await cred.user.updateProfile({ displayName: name });
-            await db.collection("players").doc(cred.user.uid).set({ uid: cred.user.uid, name, hasSpun: false });
+            await db.collection("players").doc(cred.user.uid).set({
+              uid: cred.user.uid,
+              name,
+              hasSpun: false,
+              joinedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
             try { await cred.user.sendEmailVerification(); } catch (x) { console.warn(x); }
           } catch (x) {
             if (auth.currentUser && auth.currentUser.uid === cred.user.uid && !cred.user.emailVerified) {
@@ -1165,7 +1172,11 @@ togglePasswordBtn.textContent = "Show";
       const v = preview
         ? { players: preview.players, config: preview.config, vault: preview.vaults[preview.as] || null, meUid: preview.as }
         : { players: cachedPlayers, config: cachedConfig, vault: cachedVault, meUid: currentUser.uid };
-      const playerList = Object.values(v.players);
+      const playerList = Object.values(v.players).sort((a, b) => {
+        const timeA = a.joinedAt?.toMillis ? a.joinedAt.toMillis() : Number.MAX_SAFE_INTEGER;
+        const timeB = b.joinedAt?.toMillis ? b.joinedAt.toMillis() : Number.MAX_SAFE_INTEGER;
+        return timeB - timeA;
+      });
       const me = v.players[v.meUid];
       const locked = !!v.config.locked;
 
